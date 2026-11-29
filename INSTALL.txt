@@ -11,6 +11,12 @@ DUCK AI Chatter - install (macOS)
    Keep "Write to real fans" OFF first - replies go only to the Log. Check the Log, then switch it on.
 5. Press "Turn bot on" and enable "Answer by itself".
 
-What the bot does: only light, friendly, non-sexual small talk. It never sells.
-Anything sexual, content/price/tips, money trouble, age hints, media from fans or "are you a bot?"
-is handed to you (the bot goes silent in that chat for 48 h).
+What the bot does (v2, sales chatter):
+- Chats as the model in her voice: flirt, explicit sexting with adult fans, and sells PPV from her menu
+  (Content tab) by itself - no approval clicks. Discounts down to the floor you set, max offers per fan per day.
+- Never: minors / age-play, incest, animals, non-consent, violence, drugs, meeting in person, other apps or
+  payments outside OnlyFans, content or prices that are not on the menu. Those themes are steered away.
+- Fans who say they are broke get no offers for 7 days.
+- Goes silent and calls you (Telegram) only for: possible minor, self-harm, refunds/legal, a sincere
+  "are you a bot?", custom orders, or a fan who keeps pushing a banned theme.
+- Keep "Write to real fans" OFF first: replies and PPV go only to the Log. Check it, then switch it on.

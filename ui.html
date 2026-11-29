@@ -107,18 +107,17 @@ tr.fr{cursor:pointer}tr.fr:hover td{background:var(--field)}
 </div>
 <nav id="nav">
   <button data-t="home" class="on">Головна</button><button data-t="models">Моделі</button>
-  <button data-t="fans">Фани</button><button data-t="settings">Налаштування</button><button data-t="log">Журнал</button>
+  <button data-t="fans">Фани</button><button data-t="content">Контент</button><button data-t="settings">Налаштування</button><button data-t="log">Журнал</button>
 </nav></div>
 <main>
 <section class="tab on" id="t-home">
   <div class="card paper">
-    <h2>Налаштування</h2><p class="sub">Чотири кроки. Виконаний крок стає синім.</p>
+    <h2>Налаштування</h2><p class="sub">П'ять кроків. Виконаний крок стає синім.</p>
     <ol class="steps" id="steps"></ol>
   </div>
   <div class="card">
     <h2>Сьогодні</h2><p class="sub">Що бот зробив з півночі.</p>
     <div class="stats" id="stats"></div>
-    <div id="ppvq" style="display:none"></div>
     <h3 style="margin:22px 0 4px">Чекають на відповідь</h3>
     <div id="inbox"></div>
   </div>
@@ -142,6 +141,22 @@ tr.fr{cursor:pointer}tr.fr:hover td{background:var(--field)}
 
 
 
+<section class="tab" id="t-content">
+  <div class="card full">
+    <div class="row"><div style="flex:1"><h2>Контент і продажі</h2><p class="sub" style="margin:0">Меню моделі. Бот продає тільки це, сам, без узгоджень. Чого нема в меню, бот не обіцяє.</p></div>
+      <select id="vaultModel" style="width:auto" onchange="drawVault()"></select></div>
+    <label class="switch" style="margin-top:12px"><input type="checkbox" id="ppvOn" onchange="setVaultFlag(this.checked)"><i></i>Бот продає PPV цієї моделі</label>
+    <div class="row" style="margin-top:10px;gap:12px;flex-wrap:wrap">
+      <label class="hint">PPV одному фану за добу, макс. <input id="maxOffers" type="number" min="1" max="10" style="width:70px" onchange="setVaultNum('max_offers_day',this.value)"></label>
+      <label class="hint">Найнижча знижка, % від ціни <input id="floorPct" type="number" min="30" max="100" style="width:70px" onchange="setVaultNum('discount_floor',this.value/100)"></label>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="pri" onclick="openVaultPicker()">Додати з Vault</button><button onclick="addVault()">Додати вручну</button></div>
+    <div id="vault"></div>
+    <h3 style="margin:22px 0 4px">Додатково (робить людина)</h3>
+    <p class="hint">Кастоми, приватний лайв тощо. Бот називає ціну, а коли фан погоджується, віддає замовлення людині в Telegram. Одне на рядок: назва = ціна. Напр. «custom photo with your name = 40».</p>
+    <textarea id="extras" rows="3" onchange="saveExtras(this.value)"></textarea>
+  </div>
+</section>
 <section class="tab" id="t-settings">
   <div class="card">
     <h2>Підключення</h2>
@@ -155,7 +170,13 @@ tr.fr{cursor:pointer}tr.fr:hover td{background:var(--field)}
     <p class="hint">Програма відповідає сама, без вікна Claude Code. Порожньо = береться ключ із ~/.secrets.</p>
     <input id="ak" type="password">
     <label class="switch" style="margin-top:10px"><input type="checkbox" id="brain" onchange="saveCfg({brain_on:this.checked}).then(()=>toast(this.checked?'Мозок увімкнено':'Мозок вимкнено'))"><i></i>Відповідати самій (вбудований Claude)</label>
-    <p class="hint">Сам пише лише легку розмову без сексу. Секс, контент, гроші, вік → одразу людині.</p>
+    <p class="hint">Пише фанам як модель: флірт, секстинг, продаж PPV з меню. Людині віддає тільки небезпечне: можливий неповнолітній, суїцид, повернення грошей, щире «ти бот?».</p>
+    <label class="f">Модель для мозку</label>
+    <p class="hint">Claude (стандарт) або будь-який OpenAI-сумісний API. Якщо Claude відмовляється секститись, постав інший провайдер.</p>
+    <select id="bprov" onchange="saveCfg({brain_provider:this.value}).then(()=>{drawCfg();toast('Збережено')})"><option value="anthropic">Claude (Anthropic)</option><option value="openai">OpenAI-сумісний</option></select>
+    <input id="bmodel" placeholder="Назва моделі (порожньо = стандартна)" style="margin-top:8px" onchange="saveCfg({brain_model:this.value.trim()}).then(()=>toast('Збережено'))">
+    <div id="bopen"><input id="burl" placeholder="Base URL, напр. https://openrouter.ai/api/v1" style="margin-top:8px" onchange="saveCfg({brain_base_url:this.value.trim()}).then(()=>toast('Збережено'))">
+    <input id="bkey" type="password" placeholder="API ключ" style="margin-top:8px"></div>
     <div class="row" style="margin-top:16px"><button class="pri" onclick="saveKeys()">Зберегти</button></div>
   </div>
   <div class="card">
@@ -187,10 +208,10 @@ async function saveCfg(b){await post('/api/config',b);CFG=await get('/api/config
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2200)}
 function tab(t){$('side').classList.remove('on');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t))}
 $('nav').onclick=e=>{if(e.target.dataset.t)tab(e.target.dataset.t)};
-const SHIFT=()=>`/loop ${+(CFG.poll_seconds||60)<60?'1m':Math.round((CFG.poll_seconds||60)/60)+'m'} Do a DUCK AI Chatter pass with the duck-chatter tools: get_inbox; for each fan read get_voice once per profile, reply with send_reply (or send_ppv for hot fans when ppv_on) in her voice following the playbook, or handoff/skip. If the inbox is empty, answer only "inbox empty".`;
+const SHIFT=()=>`/loop ${+(CFG.poll_seconds||60)<60?'1m':Math.round((CFG.poll_seconds||60)/60)+'m'} Do a DUCK AI Chatter pass with the duck-chatter tools: get_inbox; for each fan read get_voice once per profile, reply with send_reply in her voice following the playbook (sexting allowed) and sell with send_ppv from her menu, handoff only for minors/self-harm/legal/sincere bot question, or skip. If the inbox is empty, answer only "inbox empty".`;
 async function copyShift(){await navigator.clipboard.writeText(SHIFT());toast('Скопійовано. Встав у Claude і натисни Enter')}
 async function connectClaude(){toast('Підключаю…');const r=await post('/api/connect_claude',{});toast(r.ok?'Claude підключено. Перезапусти Claude один раз':'Не вийшло: '+r.error);loadSetup()}
-async function saveKeys(){await saveCfg({om_token:$('om').value,tg_token:$('tgt').value,tg_chat:$('tgc').value,anthropic_key:$('ak').value});$('om').value='';$('ak').value='';$('tgt').value='';toast('Збережено');drawCfg();loadSetup()}
+async function saveKeys(){await saveCfg({om_token:$('om').value,tg_token:$('tgt').value,tg_chat:$('tgc').value,anthropic_key:$('ak').value,brain_key:$('bkey').value});$('om').value='';$('ak').value='';$('tgt').value='';$('bkey').value='';toast('Збережено');drawCfg();loadSetup()}
 async function loadAccounts(){const a=await get('/api/accounts');if(a.error){toast('Спершу додай ключ OnlyMonster у Налаштуваннях');tab('settings');return}
   const have=new Set(CFG.profiles.map(p=>String(p.id)));let n=0;
   for(const x of a){if(!have.has(String(x.id))){n++;CFG.profiles.push({id:String(x.id),name:x.name||x.username,username:x.username||'',platform_account_id:x.platform_account_id,enabled:false,test_mode:true,voice:''})}}
@@ -203,7 +224,7 @@ function voiceFile(i,f){if(!f)return;
 function liveSwitch(i,el){const x=CFG.profiles[i];if(el.checked&&!confirm('Справжні повідомлення підуть фанам '+x.name+'. Продовжити?')){el.checked=false;return}setP(i,'test_mode',!el.checked)}
 function drawCfg(){
   $('poll').value=String(CFG.poll_seconds||60);$('fpc').value=CFG.fans_per_cycle||25;$('tgc').value=CFG.tg_chat||'';
-  $('hk').value=(CFG.handoff_keywords||[]).join(', ');$('bw').value=(CFG.blocked_words&&CFG.blocked_words.length?CFG.blocked_words:(CFG.default_blocked_words||[])).join(', ');$('brain').checked=!!CFG.brain_on;$('ak').placeholder=CFG.anthropic_key?'Збережено. Встав новий, щоб замінити':'sk-ant-... (або з ~/.secrets)';
+  $('hk').value=(CFG.handoff_keywords||[]).join(', ');$('bw').value=(CFG.blocked_words&&CFG.blocked_words.length?CFG.blocked_words:(CFG.default_blocked_words||[])).join(', ');$('brain').checked=!!CFG.brain_on;$('bprov').value=CFG.brain_provider||'anthropic';$('bmodel').value=CFG.brain_model||'';$('burl').value=CFG.brain_base_url||'';$('bkey').placeholder=CFG.brain_key?'Збережено. Встав новий, щоб замінити':'API ключ';$('bopen').style.display=(CFG.brain_provider==='openai')?'':'none';$('ak').placeholder=CFG.anthropic_key?'Збережено. Встав новий, щоб замінити':'sk-ant-... (або з ~/.secrets)';
   $('om').placeholder=CFG.om_token?'Збережено. Встав новий, щоб замінити':'Встав ключ';$('tgt').placeholder=CFG.tg_token?'Збережено. Встав новий, щоб замінити':'Токен бота';
   const p=(CFG.profiles||[]).map((x,i)=>[x,i]).filter(([x])=>x.id!=='demo');
   $('profiles').innerHTML=p.length?p.map(([x,i])=>`<div class="model">
@@ -224,8 +245,9 @@ function drawSetup(){
     [s.onlymonster,'Підключи OnlyMonster','Щоб програма читала і відповідала в чатах.',`<button onclick="tab('settings')">Додати ключ</button>`],
     [s.active>0,'Обери моделі',s.models?`Увімкнено ${s.active} з ${s.models}`:'Завантаж моделі і ввімкни бота.',`<button onclick="tab('models')">Моделі</button>`],
     [s.voice,'Дай кожній моделі голос','Щоб Claude писав як вона.',`<button onclick="tab('models')">Додати голос</button>`],
+    [s.menu,'Заповни меню контенту','Що і почім бот продає. Без меню бот не продає.',`<button onclick="tab('content');drawVault()">Контент</button>`],
     [!!CFG.brain_on,'Увімкни мозок','Налаштування → «Відповідати самій». Ключ Claude API вже є.',`<button class="pri" onclick="tab('settings')">Відкрити</button>`]];
-  $('steps').innerHTML=list.map(([ok,t,d,b],k)=>`<li class="${ok?'done':''}"><span class="n"><span>${k+1}</span></span><div class="t">${t}<div>${d}</div></div>${ok&&k<4?'':b}</li>`).join('')
+  $('steps').innerHTML=list.map(([ok,t,d,b],k)=>`<li class="${ok?'done':''}"><span class="n"><span>${k+1}</span></span><div class="t">${t}<div>${d}</div></div>${ok?'':b}</li>`).join('')
     +(s.telegram?'':`<li><span class="n"><span>+</span></span><div class="t">Сповіщення в Telegram (за бажанням)<div>Гарячі фани прямо на телефон.</div></div><button onclick="tab('settings')">Налаштувати</button></li>`);
 }
 async function loadSetup(){SETUP=await get('/api/setup');drawSetup()}
@@ -250,18 +272,13 @@ async function refresh(){
   const ago=S.claude_seen_ago_s,w=!!(CFG&&CFG.brain_on)||(ago!=null&&ago<300);
   $('claude').textContent=w?'Мозок увімкнено':'Мозок вимкнено';$('claude').className='pill '+(w?'on':'off');
   const t=S.today||{};
-  $('stats').innerHTML=[['replies','Відповідей'],['handoff','Передано людині']].map(([k,l])=>`<div><b>${t[k]||0}</b><span>${l}</span></div>`).join('');
+  $('stats').innerHTML=[['replies','Відповідей'],['ppv_offers','PPV надіслано'],['purchases','Куплено'],['revenue','Дохід $'],['handoff','Людині']].map(([k,l])=>`<div><b>${t[k]||0}</b><span>${l}</span></div>`).join('');
   $('log').textContent=(S.log||[]).slice().reverse().join('\n');
   const inb=await get('/api/inbox?limit=20&ui=1');
   $('inbox').innerHTML=inb.length?inb.map(x=>`<div class="inb"><b>${esc(x.profile)}</b> <span class="hint">фан ${esc(x.fan_id)}</span><br>${esc(x.incoming)}</div>`).join(''):'<p class="empty">Ніхто не чекає.</p>';
-  const pq=await get('/api/ppv_pending');
-  const ae=document.activeElement;
-  if(!(ae&&ae.classList&&ae.classList.contains('ppvmsg')))
-  $('ppvq').innerHTML=pq.length?pq.map((x,i)=>`<div class="inb"><b>${esc(x.profile)}</b> <span class="hint">фан ${esc(x.fan_id)} · ${esc(x.title)} · $${x.price}</span><br><span class="hint">він: ${esc(x.incoming||'')}</span><br><textarea class="ppvmsg" id="pm${i}" rows="2" style="width:100%">${esc(x.message)}</textarea><br><button class="pri" onclick="ppvGo('${esc(x.profile_id)}','${esc(x.fan_id)}',1,'pm${i}')">Надіслати</button> <button onclick="ppvGo('${esc(x.profile_id)}','${esc(x.fan_id)}',0)">Пропустити</button></div>`).join(''):'<p class="empty">Нічого не чекає.</p>';
   drawChat();
 }
-async function ppvGo(pid,fid,ok,ta){const r=await post('/api/ppv_decide',{profile_id:pid,fan_id:fid,approve:!!ok,message:ta?$(ta).value:undefined});toast(r.rejected?'Не надіслано: '+r.reason:ok?'Надіслано':'Пропущено')}
-const STG={greeting:'привітання',rapport:'знайомство',flirt:'флірт',tease:'тизер'};
+const STG={greeting:'привітання',rapport:'знайомство',flirt:'флірт',tease:'тизер',sexting:'секстинг',selling:'продаж',aftercare:'після покупки',chat:'розмова'};
 const realP=()=>(CFG.profiles||[]).filter(x=>x.id!=='demo'||true);
 function modelOptions(sel){const v=$(sel).value;$(sel).innerHTML=(CFG.profiles||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');if(v)$(sel).value=v}
 let FANS=[],FF='all';
@@ -274,19 +291,20 @@ function drawFans(){
   const list=FANS.filter(f=>(FF==='all'||(FF==='hot'&&f.heat>=7)||(FF==='buyers'&&f.spent>0)||(FF==='waiting'&&!f.last_from_me)||(FF==='human'&&f.paused)||(FF==='muted'&&f.muted))
     &&(!q||(f.fan_id+' '+f.notes+' '+f.tags.join(' ')).toLowerCase().includes(q)));
   $('fansTable').innerHTML=list.length?`<table><tr><th>Фан</th><th>Стадія</th><th>Жар</th><th>Витратив</th><th>Останнє</th><th>Коли</th></tr>${list.map(f=>`<tr class="fr" onclick="openFan('${esc(f.fan_id)}')">
-    <td><b>${esc(f.fan_id)}</b><br>${f.tags.map(t=>`<span class="tg">${esc(t)}</span>`).join('')}${f.paused?'<span class="tg red">у людини</span>':''}${f.muted?'<span class="tg red">заглушено</span>':''}</td>
+    <td><b>${esc(f.fan_id)}</b><br>${f.tags.map(t=>`<span class="tg">${esc(t)}</span>`).join('')}${f.paused?'<span class="tg red">у людини</span>':''}${f.no_sell?'<span class="tg">без продажу</span>':''}${f.muted?'<span class="tg red">заглушено</span>':''}</td>
     <td>${STG[f.stage]||esc(f.stage)}</td><td>${f.heat||'—'}</td><td>$${f.spent||0}</td>
     <td class="hint">${f.last_from_me?'ми: ':'він: '}${esc((f.last_text||'').slice(0,60))}</td><td class="hint">${ago(f.last_at)}</td></tr>`).join('')}</table>`:'<p class="empty">Нікого не знайдено.</p>';
 }
 function openFan(fid){const f=FANS.find(x=>x.fan_id===fid);const pid=$('fanModel').value;if(!f)return;
   $('side').innerHTML=`<div class="row"><h2 style="flex:1">Фан ${esc(fid)}</h2><button onclick="$('side').classList.remove('on')">Закрити</button></div>
-  <p class="hint">${STG[f.stage]||f.stage} · жар ${f.heat||0}/10 · витратив $${f.spent||0} · відповідей бота ${f.turns}</p>
+  <p class="hint">${STG[f.stage]||f.stage} · жар ${f.heat||0}/10 · витратив $${f.spent||0} · відповідей бота ${f.turns}${f.minor_flag?' · <b style="color:#e5202e">можливо неповнолітній: бот мовчить</b>':''}${f.no_sell?' · сказав, що нема грошей: бот не продає 7 днів':''}</p>
   <a href="https://onlyfans.com/my/chats/chat/${esc(fid)}" target="_blank" style="color:var(--acc)">Відкрити чат в OnlyFans</a>
   <div class="chat" style="height:300px;margin-top:12px">${(f.chat||[]).map(m=>`<div class="b ${m.from==='fan'?'fan':'me'}">${esc(m.text)}${m.price?` <b>$${m.price}</b>`:''}</div>`).join('')||'<div class="b sys">переписки ще немає</div>'}</div>
   <label class="f">Мітки (через кому)</label><input id="sTags" value="${esc(f.tags.join(', '))}">
   <label class="f">Нотатки</label><textarea id="sNotes" rows="4">${esc(f.notes)}</textarea>
   <div class="row" style="margin-top:10px"><button class="pri" onclick="saveFan('${esc(fid)}')">Зберегти</button>
     ${f.paused?`<button onclick="fanAct('${esc(fid)}',{unpause:true})">Повернути боту</button>`:''}
+    ${f.no_sell?`<button onclick="fanAct('${esc(fid)}',{allow_sell:true})">Дозволити продаж</button>`:''}
     <button onclick="fanAct('${esc(fid)}',{mute:${!f.muted}})">${f.muted?'Розглушити':'Заглушити'}</button></div>
   <h3 style="margin:20px 0 6px">PPV-пропозиції</h3>${(f.offers||[]).length?f.offers.map((o,i)=>`<div class="row inb"><span style="flex:1">${esc(o.title)} · $${o.price} · ${ago(o.at)} тому</span>${o.bought?'<span class="tg">куплено</span>':`<button onclick="fanAct('${esc(fid)}',{bought:${i}})">Позначити купленим</button>`}</div>`).join(''):'<p class="empty">Ще не було.</p>'}
   <div class="row" style="margin-top:10px"><input id="sSpent" type="number" placeholder="Додати витрату, $ (чайові тощо)" style="flex:1"><button onclick="fanAct('${esc(fid)}',{spent_add:+$('sSpent').value})">Додати</button></div>`;
@@ -295,7 +313,8 @@ async function fanAct(fid,b){await post('/api/fan_update',Object.assign({profile
 function saveFan(fid){fanAct(fid,{notes:$('sNotes').value,tags:$('sTags').value.split(',').map(s=>s.trim()).filter(Boolean)})}
 function vp(){return (CFG.profiles||[]).find(x=>String(x.id)===$('vaultModel').value)}
 function drawVault(){const p=vp();if(!p){$('vault').innerHTML='<p class="empty">Немає моделей.</p>';return}
-  $('ppvOn').checked=!!p.ppv_on;const v=p.vault||[];
+  $('ppvOn').checked=p.ppv_on!==false;$('maxOffers').value=p.max_offers_day||3;$('floorPct').value=Math.round((p.discount_floor||0.6)*100);
+  $('extras').value=(p.extras||[]).map(x=>`${x.title} = ${x.price}`).join('\n');const v=p.vault||[];
   $('vault').innerHTML=v.length?`<div class="vrow hint" style="margin-top:14px"><span style="width:132px"></span><span>Що це (Claude бачить цю назву)</span><span>Ціна $</span><span>Media ID з Vault</span><span></span></div>`+v.map((x,k)=>`<div class="vrow"><div class="th">${(x.thumbs||[]).map(m=>`<img loading="lazy" src="/api/thumb?profile_id=${encodeURIComponent(p.id)}&media_id=${m}">`).join('')}</div>
     <input value="${esc(x.title)}" onchange="editVault(${k},'title',this.value)"><input type="number" min="3" value="${x.price}" onchange="editVault(${k},'price',+this.value)">
     <input value="${esc(x.media||'')}" placeholder="123,456" onchange="editVault(${k},'media',this.value)"><button onclick="delVault(${k})">✕</button></div>`).join(''):'<p class="empty" style="margin-top:12px">Контенту ще немає.</p>'}
@@ -316,6 +335,8 @@ async function importFolder(btn,id,name){btn.disabled=true;btn.textContent='…'
   if(r.ok){btn.outerHTML='<span class="tg">додано</span>';CFG=await get('/api/config');drawVault();toast('Додано: '+r.item.title)}else{btn.disabled=false;btn.textContent='Додати';toast(r.error||'Не вийшло')}}
 async function saveVault(){await saveCfg({profiles:CFG.profiles});drawVault();toast('Збережено')}
 function setVaultFlag(on){vp().ppv_on=on;saveVault()}
+function setVaultNum(k,v){const n=+v;if(!(n>0))return;vp()[k]=n;saveVault()}
+function saveExtras(t){const p=vp();if(!p)return;p.extras=t.split('\n').map(l=>{const m=l.match(/^(.*?)\s*=\s*\$?(\d+(?:\.\d+)?)\s*$/);return m?{title:m[1].trim(),price:+m[2]}:null}).filter(x=>x&&x.title);saveVault()}
 function editVault(k,f,v){vp().vault[k][f]=v;saveVault()}
 function delVault(k){vp().vault.splice(k,1);saveVault()}
 function addVault(){const p=vp();if(!p)return;(p.vault=p.vault||[]).push({id:'v'+Date.now().toString(36),title:'Нове фото / відео',price:10,media:''});saveVault()}
